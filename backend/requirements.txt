@@ -1,6 +1,22 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-sqlalchemy==2.0.23
-python-jose[cryptography]==3.3.0
+# backend/requirements.txt - VERSÃO COMPLETA
+
+# FastAPI e servidor
+fastapi==0.128.0
+uvicorn[standard]==0.40.0
+
+# Banco de dados
+SQLAlchemy==2.0.46
+
+# Autenticação e segurança
+python-jose[cryptography]==3.5.0
+bcrypt==5.0.0
 passlib[bcrypt]==1.7.4
-python-multipart==0.0.6
+
+# Upload de arquivos e forms
+python-multipart==0.0.22
+
+# Validação de dados
+pydantic==2.12.5
+
+# CORS (importante para frontend)
+starlette==0.50.0  # Já vem com FastAPI, mas explicitamos

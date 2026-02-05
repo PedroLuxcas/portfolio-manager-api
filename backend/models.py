@@ -15,6 +15,7 @@ class Project(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    image_url = Column(String(500))
 
 #  NOVO: Modelo User
 

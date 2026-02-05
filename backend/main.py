@@ -1,10 +1,11 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Header
+from fastapi import FastAPI, Depends, HTTPException, status, Header, File, UploadFile
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
 from database import engine, get_db
-from datetime import timedelta
+from datetime import timedelta, datetime
 from models import Base, Project, User
 from schemas import ProjectCreate, ProjectUpdate, ProjectResponse, UserCreate, UserResponse, Token
 from crud import (
@@ -17,6 +18,8 @@ from auth import (
 )
 
 import crud
+import shutil
+import os
 
 # Importações existeentes
 
@@ -24,8 +27,8 @@ app = FastAPI(
     title="Portfolio API",
     version="1.0.0",
     swagger_ui_parameters={
-        "defaultModelsExpandDepth": -1,  # Esconde schemas
-        "docExpansion": "none",  # Fecha todas as abas
+        "oauth2RedirectUrl": None,  # ← Remove modal OAuth2
+        "persistAuthorization": True,
     }
 )
 
@@ -41,6 +44,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 @app.get("/")
 def read_root():
@@ -112,6 +117,44 @@ def delete_existing_project(
     if not success:
         raise HTTPException(status_code=404, detail="Project not found")
     return {"message": "Project deleted successfully"}
+
+
+# POST /projects/{id}/upload - Upload de imagem para projeto
+@app.post("/projects/{project_id}/upload")
+async def upload_project_image(
+    project_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Verificar se projeto existe
+    project = get_project(db, project_id)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    
+    # Validar se é imagem
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+    
+    # Criar nome único para o arquivo
+    file_extension = file.filename.split(".")[-1]
+    filename = f"project_{project_id}_{int(datetime.utcnow().timestamp())}.{file_extension}"
+    file_path = f"uploads/projects/{filename}"
+    
+    # Salvar arquivo
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    # Atualizar URL da imagem no projeto
+    project.image_url = f"/{file_path}"  # Ex: /uploads/projects/project_1_123456.jpg
+    db.commit()
+    db.refresh(project)
+    
+    return {
+        "message": "Image uploaded successfully",
+        "image_url": project.image_url,
+        "filename": filename
+    }
 
 # ========== ENDPOINTS DE AUTENTICAÇÃO ==========
 
